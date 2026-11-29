@@ -1,0 +1,5 @@
+-- P2-11: thêm loại lệch R9 (kiểm kê COMPLETED ↔ chứng từ STOCKTAKE_ADJUSTMENT)
+ALTER TABLE reconciliation_issues DROP CONSTRAINT reconciliation_issues_issue_type_check;
+ALTER TABLE reconciliation_issues ADD CONSTRAINT reconciliation_issues_issue_type_check CHECK (issue_type IN (
+  'BALANCE_LEDGER_MISMATCH','LEDGER_CHAIN_BROKEN','SERIAL_COUNT_MISMATCH','RESERVED_MISMATCH','DOCUMENT_SERIAL_COUNT_MISMATCH',
+  'ORPHAN_SERIAL_STATE','DOCUMENT_LINE_MISMATCH','STOCKTAKE_ADJUSTMENT_MISMATCH'));

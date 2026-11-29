@@ -1,0 +1,109 @@
+# Inventory Platform: service kho độc lập + PostgreSQL riêng.
+#   cp .env.example .env   # sửa POSTGRES_PASSWORD, INVENTORY_JWT_SECRET
+#   docker compose up -d --build
+#   docker compose run --rm admin help
+# Các backend khác (căn tin, bán lẻ…) gọi API qua network "inventory-platform": http://inventory-api:3100
+name: inventory-platform
+
+x-service-env: &service-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-inventory}:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env}@postgres:5432/${POSTGRES_DB:-inventory}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  TZ: UTC
+
+x-service-image: &service-image
+  image: inventory-platform/inventory-service:${INVENTORY_IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile
+  networks: [inventory]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inventory}
+      POSTGRES_USER: ${POSTGRES_USER:-inventory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # chỉ mở trên loopback để debug (psql/DBeaver); xóa ở production
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [inventory]
+
+  # Job chạy một lần trước api/worker (không migrate trong từng instance API).
+  migrate:
+    <<: *service-image
+    command: ["node", "apps/inventory-service/dist/migrate.js"]
+    environment:
+      <<: *service-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *service-image
+    container_name: inventory-api
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      ROLE: api
+      PORT: "3100"
+      INVENTORY_JWT_SECRET: ${INVENTORY_JWT_SECRET:?đặt INVENTORY_JWT_SECRET (>= 32 ký tự) trong .env}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-600}
+      IDEMPOTENCY_TTL_HOURS: ${IDEMPOTENCY_TTL_HOURS:-168}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "${API_HOST_PORT:-3100}:3100"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *service-image
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      ROLE: worker
+      INVENTORY_JWT_SECRET: ${INVENTORY_JWT_SECRET:?đặt INVENTORY_JWT_SECRET (>= 32 ký tự) trong .env}
+      RECONCILIATION_INTERVAL_MINUTES: ${RECONCILIATION_INTERVAL_MINUTES:-1440}
+      RESERVATION_EXPIRY_INTERVAL_SECONDS: ${RESERVATION_EXPIRY_INTERVAL_SECONDS:-30}
+      IDEMPOTENCY_TTL_HOURS: ${IDEMPOTENCY_TTL_HOURS:-168}
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # CLI quản trị: docker compose run --rm admin tenant:create --code canteen-hn --name "Căn tin HN"
+  admin:
+    <<: *service-image
+    profiles: [tools]
+    entrypoint: ["node", "apps/inventory-service/dist/cli.js"]
+    environment:
+      <<: *service-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  inventory:
+    name: inventory-platform
+
+volumes:
+  pgdata:
+    name: inventory-platform-pgdata

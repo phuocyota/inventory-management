@@ -1,0 +1,14 @@
+{
+  "feature_id": "2026-11-23-qr-inventory-core-retail",
+  "project": "inventory-management",
+  "requirement": "done",
+  "analysis": "done",
+  "design": "done",
+  "development": "pending",
+  "approval": "awaiting_approval",
+  "developer_marker": "AGENTS.md_absent",
+  "assigned_developer": "claude",
+  "session_summary": "SESSION_SUMMARY.md (repository root)",
+  "milestones": ["M1-inventory-core", "M2-retail", "M3-ui"],
+  "open_questions": ["Q1 deploy/domain", "Q2 in giá trên tem", "Q4 git init"]
+}

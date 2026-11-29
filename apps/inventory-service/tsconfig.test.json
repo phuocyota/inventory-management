@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-test",
+    "composite": false,
+    "declaration": false,
+    "incremental": true,
+    "tsBuildInfoFile": "dist-test/.tsbuildinfo",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "include": ["src", "test"],
+  "references": [{ "path": "../../packages/inventory-contracts" }, { "path": "../../packages/inventory-core" }]
+}

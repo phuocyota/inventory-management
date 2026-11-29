@@ -1,0 +1,32 @@
+{
+  "name": "inventory-platform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/inventory-contracts",
+    "packages/inventory-core",
+    "apps/inventory-service"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b packages/inventory-contracts packages/inventory-core apps/inventory-service",
+    "build:test": "tsc -b packages/inventory-core/tsconfig.test.json apps/inventory-service/tsconfig.test.json",
+    "lint": "node scripts/check-boundaries.mjs",
+    "typecheck": "npm run build && npm run build:test",
+    "test": "npm run lint && npm run build:test && npm run test:core && npm run test:service",
+    "test:core": "node --test \"packages/inventory-core/dist-test/test/**/*.test.js\"",
+    "test:service": "node --test --test-concurrency=1 \"apps/inventory-service/dist-test/test/**/*.test.js\"",
+    "clean": "rm -rf packages/*/dist packages/*/dist-test apps/*/dist apps/*/dist-test packages/*/*.tsbuildinfo apps/*/*.tsbuildinfo",
+    "migrate": "node apps/inventory-service/dist/migrate.js",
+    "start": "node apps/inventory-service/dist/main.js",
+    "worker": "ROLE=worker node apps/inventory-service/dist/main.js",
+    "admin": "node apps/inventory-service/dist/cli.js"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "^24.0.0"
+  }
+}
