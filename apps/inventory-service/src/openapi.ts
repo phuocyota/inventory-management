@@ -54,6 +54,13 @@ const OPS: Op[] = [
   { method: 'post', path: '/v1/stocktakes/{id}/complete', scope: 'stocktake:write', summary: '→ COMPLETED + chứng từ STOCKTAKE_ADJUSTMENT (chênh lệch theo snapshot)', body: c.completeStocktakeSchema, mutation: true },
   { method: 'post', path: '/v1/stocktakes/{id}/cancel', scope: 'stocktake:write', summary: 'Hủy kiểm kê (gỡ freeze)', body: c.cancelStocktakeSchema, mutation: true },
   { method: 'patch', path: '/v1/batches/{id}', scope: 'stock:write', summary: 'Đổi trạng thái lô (QUARANTINE/RECALLED/CLOSED)', body: c.updateBatchSchema, mutation: true },
+  { method: 'post', path: '/v1/webhooks', scope: 'webhook:manage', summary: 'Đăng ký webhook (trả secret MỘT lần; https; kho cần quyền READ)', body: c.createWebhookSchema, mutation: true },
+  { method: 'get', path: '/v1/webhooks', scope: 'webhook:manage', summary: 'Danh sách webhook của app gọi', query: c.webhookListQuerySchema },
+  { method: 'get', path: '/v1/webhooks/{id}', scope: 'webhook:manage', summary: 'Chi tiết webhook' },
+  { method: 'patch', path: '/v1/webhooks/{id}', scope: 'webhook:manage', summary: 'Sửa webhook (url, eventTypes, warehouseIds, ACTIVE/PAUSED, rotateSecret; optimistic version)', body: c.updateWebhookSchema, mutation: true },
+  { method: 'delete', path: '/v1/webhooks/{id}', scope: 'webhook:manage', summary: 'Xóa webhook (không gửi thêm)', mutation: true },
+  { method: 'get', path: '/v1/webhooks/{id}/deliveries', scope: 'webhook:manage', summary: 'Lịch sử gửi (không lưu body response)', query: c.webhookDeliveryListQuerySchema },
+  { method: 'post', path: '/v1/webhooks/deliveries/{id}/replay', scope: 'webhook:manage', summary: 'Gửi lại một delivery (webhook phải ACTIVE)', mutation: true },
 ];
 
 const jsonSchema = (s: z.ZodType) => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any', target: 'draft-2020-12' });
@@ -86,6 +93,20 @@ export function buildOpenApi(): Record<string, unknown> {
         : {}),
       responses: {
         [op.mutation && op.method === 'post' ? '201' : '200']: { description: 'OK' },
+        ...(op.scope || op.path === '/v1/oauth/token'
+          ? {
+              '429': {
+                description: 'RATE_LIMITED — token bucket theo app (token endpoint: theo IP)',
+                headers: {
+                  'Retry-After': { schema: { type: 'integer' }, description: 'Số giây nên đợi' },
+                  'X-RateLimit-Limit': { schema: { type: 'integer' }, description: 'Request/phút' },
+                  'X-RateLimit-Remaining': { schema: { type: 'integer' } },
+                  'X-RateLimit-Reset': { schema: { type: 'integer' }, description: 'Số giây tới khi bucket đầy lại' },
+                },
+                content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+              },
+            }
+          : {}),
         default: { description: 'Lỗi', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
       },
     };

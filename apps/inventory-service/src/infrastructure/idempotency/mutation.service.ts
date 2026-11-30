@@ -19,6 +19,8 @@ export interface MutationResult<T> {
   body: T;
   resourceType?: string;
   resourceId?: string;
+  /** Bản lưu vào idempotency_keys thay cho body (vd bỏ secret chỉ trả một lần); replay trả bản này. */
+  storedBody?: unknown;
 }
 
 /**
@@ -79,7 +81,7 @@ export class MutationService {
           request_path: req.path.slice(0, 256),
           request_hash: hash,
           response_status: result.status,
-          response_body: JSON.stringify(body),
+          response_body: JSON.stringify(result.storedBody !== undefined ? result.storedBody : body),
           resource_type: result.resourceType ?? null,
           resource_id: result.resourceId ?? null,
           expires_at: new Date(Date.now() + this.config.IDEMPOTENCY_TTL_HOURS * 3600_000),

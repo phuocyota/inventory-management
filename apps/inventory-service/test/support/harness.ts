@@ -147,6 +147,8 @@ export async function createHarness(env: Record<string, string> = {}): Promise<H
     DB_POOL_MAX: '40',
     LOCK_TIMEOUT_MS: '15000',
     LOG_LEVEL: 'info',
+    // test chức năng bắn nhiều request: tắt rate limit, rate-limit.test.ts bật lại
+    RATE_LIMIT_ENABLED: 'false',
     ...env,
   });
   const logs: string[] = [];

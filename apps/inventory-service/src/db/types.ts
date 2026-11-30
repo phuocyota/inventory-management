@@ -485,6 +485,48 @@ export interface OutboxEventsTable {
   created_at: Ts;
 }
 
+export interface WebhookSubscriptionsTable {
+  id: string;
+  tenant_id: string;
+  application_id: string;
+  url: string;
+  description: Nullable<string>;
+  event_types: string[];
+  warehouse_ids: Nullable<string[]>;
+  secret_ciphertext: Buffer;
+  secret_key_version: number;
+  secret_hint: string;
+  status: Opt<string>;
+  disabled_reason: Nullable<string>;
+  consecutive_failures: Opt<number>;
+  last_success_at: TsNullable;
+  last_failure_at: TsNullable;
+  created_at: Ts;
+  updated_at: Ts;
+  created_by: Nullable<string>;
+  deleted_at: TsNullable;
+  version: Opt<number>;
+}
+
+export interface WebhookDeliveriesTable {
+  id: string;
+  tenant_id: string;
+  subscription_id: string;
+  event_id: string;
+  event_type: string;
+  status: Opt<string>;
+  attempt_count: Opt<number>;
+  next_attempt_at: Ts;
+  last_attempt_at: TsNullable;
+  last_response_status: Nullable<number>;
+  last_error: Nullable<string>;
+  last_duration_ms: Nullable<number>;
+  succeeded_at: TsNullable;
+  replay_count: Opt<number>;
+  created_at: Ts;
+  updated_at: Ts;
+}
+
 export interface ReconciliationRunsTable {
   id: string;
   tenant_id: Nullable<string>;
@@ -554,6 +596,8 @@ export interface DB {
   audit_logs: AuditLogsTable;
   idempotency_keys: IdempotencyKeysTable;
   outbox_events: OutboxEventsTable;
+  webhook_subscriptions: WebhookSubscriptionsTable;
+  webhook_deliveries: WebhookDeliveriesTable;
   reconciliation_runs: ReconciliationRunsTable;
   reconciliation_issues: ReconciliationIssuesTable;
   schema_migrations: SchemaMigrationsTable;

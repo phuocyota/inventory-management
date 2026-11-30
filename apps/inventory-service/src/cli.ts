@@ -5,12 +5,15 @@ import { ReconciliationService } from './application/reconciliation.service.js';
 import { createDatabase } from './db/database.js';
 import { BatchExpiryJob } from './infrastructure/jobs/batch-expiry.job.js';
 import { ReservationExpiryJob } from './infrastructure/jobs/reservation-expiry.job.js';
+import { loadConfig } from './config.js';
+import { createDispatcher } from './worker.js';
 
 const HELP = `inventory-admin <command> [options]
 
   tenant:create        --code <code> --name <name> [--timezone Asia/Ho_Chi_Minh]
   tenant:status        --code <code> --status ACTIVE|SUSPENDED|ARCHIVED
-  app:create           --code <code> --name <name>
+  app:create           --code <code> --name <name> [--per-minute 600]
+  app:rate-limit       --code <code> --per-minute <n>   (giới hạn request/phút của app, chung mọi credential/tenant)
   app:grant-tenant     --app <code> --tenant <code> --scopes <s1,s2|all> [--all-warehouses]
   app:revoke-tenant    --app <code> --tenant <code>
   warehouse:grant      --app <code> --tenant <code> --warehouse <code> --permissions READ,WRITE,RESERVE,STOCKTAKE
@@ -21,6 +24,7 @@ const HELP = `inventory-admin <command> [options]
   reconcile            [--tenant-id <uuid>]
   reservations:expire  (chạy job hết hạn reservation một lượt)
   batches:expire       [--tenant-id <uuid>]  (chạy job phát hiện lô hết hạn một lượt)
+  webhooks:dispatch    (xả outbox + gửi webhook đến hạn một lượt; cần cấu hình như worker)
 `;
 
 function req(v: string | undefined, name: string): string {
@@ -50,6 +54,7 @@ async function main(): Promise<void> {
       permissions: { type: 'string' },
       'all-warehouses': { type: 'boolean' },
       'client-id': { type: 'string' },
+      'per-minute': { type: 'string' },
     },
   });
   const url = process.env.DATABASE_URL;
@@ -67,7 +72,17 @@ async function main(): Promise<void> {
         console.log('ok');
         break;
       case 'app:create':
-        console.log(JSON.stringify(await admin.createApplication({ code: req(o.code, 'code'), name: req(o.name, 'name') }), null, 2));
+        console.log(
+          JSON.stringify(
+            await admin.createApplication({ code: req(o.code, 'code'), name: req(o.name, 'name'), rateLimitPerMinute: o['per-minute'] ? Number(o['per-minute']) : undefined }),
+            null,
+            2,
+          ),
+        );
+        break;
+      case 'app:rate-limit':
+        await admin.setApplicationRateLimit(req(o.code, 'code'), Number(req(o['per-minute'], 'per-minute')));
+        console.log('ok');
         break;
       case 'app:grant-tenant': {
         const { SCOPES } = await import('@inventory-platform/contracts');
@@ -116,6 +131,12 @@ async function main(): Promise<void> {
         const r = await new BatchExpiryJob(db).runOnce(o['tenant-id']);
         console.log(JSON.stringify(r, null, 2));
         if (r.failed.length) process.exitCode = 2;
+        break;
+      }
+      case 'webhooks:dispatch': {
+        const r = await createDispatcher(loadConfig({ INVENTORY_JWT_SECRET: 'x'.repeat(32), ...process.env }), db).runOnce();
+        console.log(JSON.stringify(r, null, 2));
+        if (r.deliver.dead.length) process.exitCode = 2;
         break;
       }
       default:

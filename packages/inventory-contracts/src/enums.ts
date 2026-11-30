@@ -22,6 +22,12 @@ export type StocktakeScopeType = (typeof STOCKTAKE_SCOPE_TYPES)[number];
 export const STOCKTAKE_FREEZE_MODES = ['NONE', 'BLOCK_MOVEMENTS'] as const;
 export type StocktakeFreezeMode = (typeof STOCKTAKE_FREEZE_MODES)[number];
 
+/** P3-03. DELETED = đã xóa (ẩn khỏi API, giữ lại cho lịch sử delivery). */
+export const WEBHOOK_STATUSES = ['ACTIVE', 'PAUSED', 'DISABLED', 'DELETED'] as const;
+export type WebhookStatus = (typeof WEBHOOK_STATUSES)[number];
+export const WEBHOOK_DELIVERY_STATUSES = ['PENDING', 'SUCCEEDED', 'FAILED', 'DEAD'] as const;
+export type WebhookDeliveryStatus = (typeof WEBHOOK_DELIVERY_STATUSES)[number];
+
 export const ALLOCATION_STRATEGIES = ['FIFO', 'FEFO', 'MANUAL'] as const;
 export type AllocationStrategyName = (typeof ALLOCATION_STRATEGIES)[number];
 

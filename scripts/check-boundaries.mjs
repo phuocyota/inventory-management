@@ -6,6 +6,8 @@ import path from 'node:path';
 const RULES = [
   { dir: 'packages/inventory-contracts/src', forbidden: [/^@nestjs\//, /^kysely/, /^pg$/, /^express/, /^@inventory-platform\/core/, /^node:/] },
   { dir: 'packages/inventory-core/src', forbidden: [/^@nestjs\//, /^kysely/, /^pg$/, /^express/, /^jose/, /^argon2/, /^pino/, /^node:/] },
+  // SDK chạy ở server của app client: chỉ phụ thuộc contracts (+ node:), không kéo framework/hạ tầng/logic tồn kho
+  { dir: 'packages/inventory-server-sdk/src', forbidden: [/^@nestjs\//, /^kysely/, /^pg$/, /^express/, /^jose/, /^argon2/, /^pino/, /^zod/, /^@inventory-platform\/core/, /^@inventory-platform\/service/] },
 ];
 
 async function* files(dir) {

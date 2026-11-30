@@ -11,6 +11,8 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/inventory-contracts/package.json packages/inventory-contracts/
 COPY packages/inventory-core/package.json packages/inventory-core/
+# SDK không chạy trong image, nhưng là workspace trong package-lock ⇒ npm ci cần package.json của nó
+COPY packages/inventory-server-sdk/package.json packages/inventory-server-sdk/
 COPY apps/inventory-service/package.json apps/inventory-service/
 RUN npm ci --no-audit --no-fund
 COPY packages packages
@@ -22,6 +24,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/inventory-contracts/package.json packages/inventory-contracts/
 COPY packages/inventory-core/package.json packages/inventory-core/
+COPY packages/inventory-server-sdk/package.json packages/inventory-server-sdk/
 COPY apps/inventory-service/package.json apps/inventory-service/
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 

@@ -37,6 +37,11 @@ export function toErrorResponse(e: unknown, requestId: string | undefined, logge
   return { status, body };
 }
 
+function retryAfter(details: unknown): number | undefined {
+  const v = details && typeof details === 'object' ? (details as { retryAfterSeconds?: unknown }).retryAfterSeconds : undefined;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : undefined;
+}
+
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   constructor(private readonly logger: Logger) {}
@@ -46,7 +51,7 @@ export class ErrorFilter implements ExceptionFilter {
     const req = http.getRequest<AppRequest>();
     const res = http.getResponse<Response>();
     const { status, body } = toErrorResponse(exception, req.requestId, this.logger);
-    if (status === 429) res.setHeader('Retry-After', '60');
+    if (status === 429) res.setHeader('Retry-After', String(retryAfter(body.error.details) ?? 60));
     if (status === 503) res.setHeader('Retry-After', '1');
     res.status(status).json(body);
   }

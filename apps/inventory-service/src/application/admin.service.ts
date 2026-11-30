@@ -95,6 +95,21 @@ export class AdminService {
     });
   }
 
+  /** P3-05: đổi giới hạn request/phút của app; API áp dụng sau ≤ AUTH_CACHE_TTL_MS (cache credential). */
+  async setApplicationRateLimit(code: string, perMinute: number): Promise<void> {
+    if (!Number.isInteger(perMinute) || perMinute < 1) throw new DomainError('VALIDATION_FAILED', 'per-minute phải là số nguyên ≥ 1');
+    await this.db.transaction().execute(async (trx) => {
+      const before = await trx.selectFrom('applications').select(['id', 'rate_limit_per_minute']).where('code', '=', code).forUpdate().executeTakeFirst();
+      if (!before) throw new DomainError('NOT_FOUND', 'Không tìm thấy application ' + code);
+      await trx
+        .updateTable('applications')
+        .set({ rate_limit_per_minute: perMinute, updated_at: new Date(), version: sql`version + 1` })
+        .where('id', '=', before.id)
+        .execute();
+      await this.audit(trx, 'application.rate_limit_changed', 'application', before.id, { from: before.rate_limit_per_minute, to: perMinute }, null, before.id);
+    });
+  }
+
   private async ids(trx: Db, appCode: string, tenantCode?: string): Promise<{ appId: string; tenantId: string | null }> {
     const app = await trx.selectFrom('applications').select('id').where('code', '=', appCode).executeTakeFirst();
     if (!app) throw new DomainError('NOT_FOUND', 'Không tìm thấy application ' + appCode);

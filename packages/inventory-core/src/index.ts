@@ -3,6 +3,7 @@ export * from './errors.js';
 export * from './units.js';
 export * from './stock-key.js';
 export * from './posting.js';
+export * from './thresholds.js';
 export * from './batch.js';
 export * from './allocation.js';
 export * from './serial.js';

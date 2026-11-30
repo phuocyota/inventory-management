@@ -22,7 +22,32 @@ const schema = z.object({
   /** Chu kỳ job phát hiện lô hết hạn (phút); 0 = tắt. Ngày tính theo timezone từng tenant. */
   BATCH_EXPIRY_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
   RECONCILIATION_INTERVAL_MINUTES: z.coerce.number().int().min(0).default(1440),
+  /** P3-03: khóa AES-256-GCM mã hóa secret webhook — 32 byte base64 (openssl rand -base64 32). Thiếu ⇒ API webhook trả 503. */
+  INVENTORY_MASTER_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'phải là 32 byte dạng base64')
+    .optional(),
+  INVENTORY_MASTER_KEY_VERSION: z.coerce.number().int().min(1).default(1),
+  /** Chu kỳ dispatcher (ms); 0 = tắt. */
+  WEBHOOK_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).max(60000).default(1000),
+  WEBHOOK_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
+  WEBHOOK_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(10000),
+  /** Số lần gửi tối đa của một delivery trước khi DEAD. */
+  WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(30).default(10),
+  /** Subscription → DISABLED sau N lần thất bại liên tiếp; 0 = không bao giờ. */
+  WEBHOOK_DISABLE_AFTER_FAILURES: z.coerce.number().int().min(0).default(50),
+  /** Cho phép URL http:// (mặc định chỉ https). */
+  WEBHOOK_ALLOW_HTTP: bool.default(false),
+  /** Cho phép gửi tới IP private/loopback/link-local (cùng Docker network). Mặc định chặn (SSRF guard). */
+  WEBHOOK_ALLOW_PRIVATE_NETWORKS: bool.default(false),
   TRUST_PROXY: bool.default(false),
+  /** P3-05: token bucket theo app (applications.rate_limit_per_minute) + theo IP cho /v1/oauth/token. */
+  RATE_LIMIT_ENABLED: bool.default(true),
+  /** memory = mỗi instance API đếm riêng; postgres = dùng chung (bảng UNLOGGED rate_limit_buckets) khi chạy nhiều instance. */
+  RATE_LIMIT_STORE: z.enum(['memory', 'postgres']).default('memory'),
+  /** Giới hạn request POST /v1/oauth/token mỗi phút theo IP (ngoài khóa 15 phút sau 10 lần sai theo IP + client_id). */
+  TOKEN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100000).default(30),
 });
 
 export type AppConfig = z.infer<typeof schema>;

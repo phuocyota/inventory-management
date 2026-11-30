@@ -9,6 +9,11 @@ export interface TenantGrant {
   tenantStatus: string;
 }
 
+export interface CredentialInfo {
+  appCode: string;
+  rateLimitPerMinute: number;
+}
+
 interface Cached<T> {
   at: number;
   value: T;
@@ -20,7 +25,7 @@ interface Cached<T> {
  */
 @Injectable()
 export class PrincipalService {
-  private readonly credentials = new Map<string, Cached<{ appCode: string } | null>>();
+  private readonly credentials = new Map<string, Cached<CredentialInfo | null>>();
   private readonly grants = new Map<string, Cached<TenantGrant | null>>();
 
   constructor(
@@ -38,14 +43,14 @@ export class PrincipalService {
     return value;
   }
 
-  async credential(credentialId: string, applicationId: string): Promise<{ appCode: string } | null> {
+  async credential(credentialId: string, applicationId: string): Promise<CredentialInfo | null> {
     const key = credentialId + '|' + applicationId;
     const hit = this.credentials.get(key);
     if (this.fresh(hit)) return hit.value;
     const row = await this.db
       .selectFrom('api_credentials as c')
       .innerJoin('applications as a', 'a.id', 'c.application_id')
-      .select(['c.status', 'c.expires_at', 'c.application_id', 'a.status as app_status', 'a.code as app_code'])
+      .select(['c.status', 'c.expires_at', 'c.application_id', 'a.status as app_status', 'a.code as app_code', 'a.rate_limit_per_minute'])
       .where('c.id', '=', credentialId)
       .executeTakeFirst();
     const ok =
@@ -54,7 +59,7 @@ export class PrincipalService {
       row.app_status === 'ACTIVE' &&
       row.application_id === applicationId &&
       (row.expires_at === null || row.expires_at.getTime() > Date.now());
-    return this.remember(this.credentials, key, ok ? { appCode: row.app_code } : null);
+    return this.remember(this.credentials, key, ok ? { appCode: row.app_code, rateLimitPerMinute: row.rate_limit_per_minute } : null);
   }
 
   async tenantGrant(applicationId: string, tenantId: string): Promise<TenantGrant | null> {

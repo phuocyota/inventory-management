@@ -18,7 +18,10 @@ import {
   TRACKING_TYPES,
   UNIT_DIMENSIONS,
   WAREHOUSE_TYPES,
+  WEBHOOK_DELIVERY_STATUSES,
+  WEBHOOK_STATUSES,
 } from './enums.js';
+import { isKnownEventPattern } from './events.js';
 
 /** Số lượng dương dạng chuỗi thập phân, tối đa 6 chữ số thập phân. */
 export const positiveQuantity = z
@@ -412,6 +415,36 @@ export const reservationListQuerySchema = paginationQuerySchema.extend({
   externalRefId: externalId.optional(),
 });
 
+// ---------- Webhooks (P3-03) ----------
+const webhookUrl = z.url({ protocol: /^https?$/, hostname: z.regexes.hostname }).max(2048);
+const webhookEventTypes = z
+  .array(z.string().trim().min(1).max(64).refine(isKnownEventPattern, 'event type không tồn tại (dùng tên event, "<prefix>.*" hoặc "*")'))
+  .min(1)
+  .max(50);
+export const createWebhookSchema = z.strictObject({
+  url: webhookUrl,
+  eventTypes: webhookEventTypes,
+  /** Bỏ qua/null = mọi kho app có quyền READ (kể cả kho được cấp sau). */
+  warehouseIds: z.array(uuid).min(1).max(200).nullable().optional(),
+  description: z.string().trim().max(200).optional(),
+});
+export const updateWebhookSchema = z.strictObject({
+  version: z.number().int().positive(),
+  url: webhookUrl.optional(),
+  eventTypes: webhookEventTypes.optional(),
+  warehouseIds: z.array(uuid).min(1).max(200).nullable().optional(),
+  description: z.string().trim().max(200).nullable().optional(),
+  /** DISABLED chỉ do hệ thống đặt (thất bại liên tiếp); bật lại bằng ACTIVE. */
+  status: z.enum(['ACTIVE', 'PAUSED']).optional(),
+  /** true → sinh secret mới (trả một lần trong response), secret cũ hết hiệu lực ngay. */
+  rotateSecret: z.boolean().optional(),
+});
+export const webhookListQuerySchema = paginationQuerySchema.extend({ status: z.enum(WEBHOOK_STATUSES.filter((s) => s !== 'DELETED') as [string, ...string[]]).optional() });
+export const webhookDeliveryListQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(WEBHOOK_DELIVERY_STATUSES).optional(),
+  eventType: z.string().max(64).optional(),
+});
+
 export type CreateWarehouseInput = z.infer<typeof createWarehouseSchema>;
 export type UpdateWarehouseInput = z.infer<typeof updateWarehouseSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
@@ -434,3 +467,5 @@ export type CreateStocktakeInput = z.infer<typeof createStocktakeSchema>;
 export type StocktakeCountsInput = z.infer<typeof stocktakeCountsSchema>;
 export type CompleteStocktakeInput = z.infer<typeof completeStocktakeSchema>;
 export type CancelStocktakeInput = z.infer<typeof cancelStocktakeSchema>;
+export type CreateWebhookInput = z.infer<typeof createWebhookSchema>;
+export type UpdateWebhookInput = z.infer<typeof updateWebhookSchema>;

@@ -1,0 +1,26 @@
+{
+  "name": "@inventory-platform/server-sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Server-side SDK cho Inventory Platform API v1 (Node >= 22)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@inventory-platform/contracts": "0.1.0"
+  }
+}

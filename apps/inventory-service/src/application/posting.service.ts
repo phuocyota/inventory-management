@@ -5,10 +5,8 @@ import {
   assertLegLocations,
   assertNotFrozen,
   autoAllocate,
-  becameOutOfStock,
   deriveSerialAllocations,
   buildLegs,
-  crossedBelow,
   DomainError,
   fmt,
   localDate,
@@ -38,6 +36,7 @@ import {
   type SerialStatus,
   type StockKey,
   type StocktakeScope,
+  stockLevelEvent,
 } from '@inventory-platform/core';
 import type { InsufficientStockLine } from '@inventory-platform/contracts';
 import type { Db } from '../db/database.js';
@@ -917,19 +916,17 @@ export class PostingService {
       const next = after.get(k)!;
       const raw = whThreshold.has(key.itemId + '|' + key.warehouseId) ? whThreshold.get(key.itemId + '|' + key.warehouseId) : itemThreshold.get(key.itemId);
       const threshold = raw === null || raw === undefined ? null : qty(raw);
-      const base = { warehouseId: key.warehouseId, itemId: key.itemId, onHandBefore: fmt(prev), onHand: fmt(next) };
-      if (becameOutOfStock(prev, next)) {
-        await writeOutbox(trx, { tenantId: ctx.tenantId, type: 'inventory.stock.out_of_stock', aggregateType: 'stock', aggregateId: key.itemId, correlationId: ctx.requestId, data: base });
-      } else if (crossedBelow(prev, next, threshold)) {
-        await writeOutbox(trx, {
-          tenantId: ctx.tenantId,
-          type: 'inventory.stock.low',
-          aggregateType: 'stock',
-          aggregateId: key.itemId,
-          correlationId: ctx.requestId,
-          data: { ...base, threshold: nn(raw ?? null) },
-        });
-      }
+      const base = { warehouseId: key.warehouseId, itemId: key.itemId, onHandBefore: fmt(prev), onHand: fmt(next), threshold: nn(raw ?? null) };
+      const level = stockLevelEvent(prev, next, threshold);
+      if (!level) continue;
+      await writeOutbox(trx, {
+        tenantId: ctx.tenantId,
+        type: level === 'OUT_OF_STOCK' ? 'inventory.stock.out_of_stock' : 'inventory.stock.low',
+        aggregateType: 'stock',
+        aggregateId: key.itemId,
+        correlationId: ctx.requestId,
+        data: base,
+      });
     }
   }
 }

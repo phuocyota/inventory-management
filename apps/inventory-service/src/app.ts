@@ -15,6 +15,7 @@ import { StockService } from './application/stock.service.js';
 import { StocktakeService } from './application/stocktake.service.js';
 import { WarehouseAccessService } from './application/warehouse-access.service.js';
 import { WarehouseService } from './application/warehouse.service.js';
+import { WebhookService } from './application/webhook.service.js';
 import type { AppConfig } from './config.js';
 import { createDatabase, type Db } from './db/database.js';
 import { AuthGuard } from './infrastructure/auth/auth.guard.js';
@@ -24,6 +25,7 @@ import { bodyErrorHandler, ErrorFilter } from './infrastructure/http/error.filte
 import { requestContext } from './infrastructure/http/request-context.js';
 import { MutationService } from './infrastructure/idempotency/mutation.service.js';
 import { createLogger, type Logger } from './infrastructure/logger.js';
+import { RateLimiter } from './infrastructure/rate-limit/rate-limiter.js';
 import { BatchesController } from './modules/batches.controller.js';
 import { ItemsController, UnitsController } from './modules/catalog.controller.js';
 import { DocumentsController } from './modules/documents.controller.js';
@@ -35,6 +37,7 @@ import { SerialsController } from './modules/serials.controller.js';
 import { StockController } from './modules/stock.controller.js';
 import { StocktakesController } from './modules/stocktakes.controller.js';
 import { WarehousesController } from './modules/warehouses.controller.js';
+import { WebhooksController } from './modules/webhooks.controller.js';
 import { FaultInjector } from './shared/faults.js';
 import { CONFIG, DB, LOGGER } from './shared/tokens.js';
 
@@ -63,6 +66,7 @@ export class AppModule {
         SerialsController,
         ReservationsController,
         StocktakesController,
+        WebhooksController,
       ],
       providers: [
         { provide: CONFIG, useValue: deps.config },
@@ -84,7 +88,9 @@ export class AppModule {
         SerialService,
         ReservationService,
         StocktakeService,
+        WebhookService,
         OAuthService,
+        RateLimiter,
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     };

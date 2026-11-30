@@ -3,13 +3,15 @@ import { Reflector } from '@nestjs/core';
 import { SCOPES, type Scope } from '@inventory-platform/contracts';
 import { DomainError } from '@inventory-platform/core';
 import { isUuid } from '../../shared/ids.js';
+import type { Response } from 'express';
 import type { AppRequest } from '../http/request.js';
+import { RateLimiter } from '../rate-limit/rate-limiter.js';
 import { PUBLIC_KEY, SCOPE_KEY } from './decorators.js';
 import { PrincipalService } from './principal.service.js';
 import { TokenService } from './token.service.js';
 
 /**
- * AuthGuard → TenantGuard → ScopeGuard gộp một chỗ (SECURITY_DESIGN §3).
+ * AuthGuard → RateLimit (theo app) → TenantGuard → ScopeGuard gộp một chỗ (SECURITY_DESIGN §3, §6).
  * WarehouseGuard và ownership nằm trong use case vì cần biết kho/tài nguyên cụ thể.
  */
 @Injectable()
@@ -18,6 +20,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: TokenService,
     private readonly principals: PrincipalService,
+    private readonly rateLimiter: RateLimiter,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -34,6 +37,8 @@ export class AuthGuard implements CanActivate {
     const claims = await this.tokens.verify(header.replace(/^Bearer\s+/i, '').trim());
     const credential = await this.principals.credential(claims.credentialId, claims.applicationId);
     if (!credential) throw new DomainError('UNAUTHENTICATED', 'Credential đã bị thu hồi hoặc ứng dụng không hoạt động');
+    // P3-05: tính ngay sau khi biết app (cả request sai tenant/scope cũng tốn token)
+    await this.rateLimiter.application(claims.applicationId, credential.rateLimitPerMinute, context.switchToHttp().getResponse<Response>());
 
     const tenantHeader = req.headers['x-tenant-id'];
     if (!isUuid(tenantHeader)) throw new DomainError('TENANT_HEADER_REQUIRED', 'Thiếu hoặc sai header X-Tenant-Id');

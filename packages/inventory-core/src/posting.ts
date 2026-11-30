@@ -184,14 +184,3 @@ export function planPosting(legs: PostingLeg[], current: Map<string, BalanceStat
   }
   return { movements, balances };
 }
-
-/** Vượt ngưỡng xuống: trước ≥ ngưỡng, sau < ngưỡng. */
-export function crossedBelow(before: Qty, after: Qty, threshold: Qty | null | undefined): boolean {
-  if (!threshold) return false;
-  return before.gte(threshold) && after.lt(threshold);
-}
-
-/** Hết hàng: trước > 0, sau ≤ 0. */
-export function becameOutOfStock(before: Qty, after: Qty): boolean {
-  return before.gt(0) && after.lte(0);
-}
